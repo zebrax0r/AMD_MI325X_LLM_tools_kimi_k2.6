@@ -1,0 +1,55 @@
+// opencode config for Kimi K2.6 served locally by vLLM on 8x MI325X.
+// Install location: ~/.config/opencode/opencode.jsonc  (global)
+//             or:   <project>/opencode.jsonc           (per-project, takes precedence)
+// If a plain opencode.json exists alongside this, delete it — two files with the
+// same base name do not merge predictably.
+{
+  "$schema": "https://opencode.ai/config.json",
+
+  "provider": {
+    // Provider id is arbitrary; you reference it as "<id>/<model-key>" below.
+    "mi325x-kimi": {
+      // OpenAI-compatible adapter; vLLM speaks this natively.
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Kimi K2.6 (local vLLM, 8x MI325X)",
+
+      "options": {
+        // --network=host on the container puts the server on localhost:8000.
+        "baseURL": "http://localhost:8000/v1",
+        // vLLM has no auth unless launched with --api-key, so any non-empty
+        // string satisfies opencode's required field.
+        "apiKey": "sk-local"
+      },
+
+      "models": {
+        // This KEY must byte-match vLLM's --served-model-name (kimi-k2.6).
+        "kimi-k2.6": {
+          "name": "Kimi K2.6 (MI325X)",
+
+          // context MUST be <= the server's --max-model-len. Server runs 262144;
+          // we cap at 200000 so opencode compacts BEFORE hitting the wall (prompt
+          // overflow past --max-model-len can truncate mid-structure and corrupt
+          // output). If you relaunch the server with MAX_MODEL_LEN=131072, drop
+          // this to ~120000.
+          "limit": { "context": 200000, "output": 8192 },
+
+          // Sampling. Moonshot's recommended K2.6 decode settings. Greedy
+          // (temperature 0) was tested clean, but these are safer under load.
+          "options": {
+            "temperature": 0.6,
+            "top_p": 0.9
+            // repetition_penalty 1.05  // add back only if you see token loops
+            // ,"chat_template_kwargs": { "thinking": false }  // disable reasoning
+            //   channel; tested coherent either way, this trades reasoning depth
+            //   for lower latency per agentic step.
+          }
+        }
+      }
+    }
+  },
+
+  // Default model + the cheaper "small" model for titles/summaries. Same model
+  // here since it's the only one served.
+  "model": "mi325x-kimi/kimi-k2.6",
+  "small_model": "mi325x-kimi/kimi-k2.6"
+}
